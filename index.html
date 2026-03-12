@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morris Traversal Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+
+        body {
+            font-family: 'Inter', system_ui, sans-serif;
+        }
+
+        .title {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        svg text {
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 600;
+        }
+
+        .node-circle {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .thread-line {
+            stroke-dasharray: 8 4;
+            animation: dash 1.5s linear infinite;
+        }
+
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-zinc-950 text-white min-h-screen">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-zinc-800 px-8 py-6">
+            <div>
+                <h1 class="title text-4xl font-semibold tracking-tighter">Morris Traversal</h1>
+                <p class="text-zinc-400 mt-1">Inorder without stack or recursion • Interactive simulation</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="https://en.wikipedia.org/wiki/Tree_traversal#Morris_in-order_traversal_using_threading"
+                    target="_blank"
+                    class="text-sm px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded-xl flex items-center gap-2 transition">
+                    <span>Learn Theory</span>
+                </a>
+                <button onclick="window.location.reload()"
+                    class="text-sm px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-medium transition">
+                    New Tree
+                </button>
+            </div>
+        </div>
+
+        <div class="flex h-[calc(100vh-88px)]">
+            <!-- Tree Visualization -->
+            <div class="flex-1 flex items-center justify-center bg-zinc-900 relative overflow-hidden"
+                id="viz-container">
+                <svg id="tree-svg" width="900" height="400" class="drop-shadow-2xl"></svg>
+
+                <!-- Overlay labels -->
+                <div
+                    class="absolute top-6 left-6 bg-zinc-950/80 backdrop-blur-md px-5 py-3 rounded-2xl border border-zinc-700 text-xs">
+                    <div class="flex items-center gap-6 text-zinc-400">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-0.5 bg-white"></div>
+                            <span>Real edge</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-0.5 bg-red-500 dashed"></div>
+                            <span>Thread (temporary)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current status -->
+                <div id="status"
+                    class="absolute bottom-8 left-1/2 -translate-x-1/2 bg-zinc-950 border border-zinc-700 px-8 py-4 rounded-3xl text-sm flex items-center gap-8 shadow-2xl">
+                </div>
+            </div>
+
+            <!-- Controls & Info -->
+            <div class="w-96 bg-zinc-950 border-l border-zinc-800 flex flex-col">
+                <!-- Steps -->
+                <div class="p-6 border-b border-zinc-800">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold">Step <span id="step-num" class="text-emerald-400">0</span>/10
+                        </h2>
+                        <div class="flex gap-2">
+                            <button onclick="prevStep()"
+                                class="w-10 h-10 flex items-center justify-center bg-zinc-900 hover:bg-zinc-800 rounded-2xl border border-zinc-700 transition">
+                                ←
+                            </button>
+                            <button onclick="nextStep()"
+                                class="w-10 h-10 flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 rounded-2xl font-bold transition">
+                                →
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button onclick="toggleAutoPlay()" id="play-btn"
+                            class="flex-1 py-3.5 bg-white text-zinc-950 font-semibold rounded-2xl flex items-center justify-center gap-2 hover:scale-105 transition">
+                            <span id="play-text">▶ Auto Play</span>
+                        </button>
+                        <button onclick="resetSimulation()"
+                            class="px-6 py-3.5 bg-zinc-800 hover:bg-zinc-700 rounded-2xl transition">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Inorder Result -->
+                <div class="p-6 border-b border-zinc-800">
+                    <div class="text-xs uppercase tracking-widest text-zinc-500 mb-3">Inorder so far</div>
+                    <div id="inorder-list" class="flex flex-wrap gap-2 min-h-[48px]">
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <div class="flex-1 p-6 overflow-auto">
+                    <div id="description" class="text-zinc-300 text-[15px] leading-relaxed">
+                        Click <span class="font-mono bg-zinc-900 px-1.5 py-0.5 rounded">Next</span> to begin the
+                        simulation.
+                    </div>
+                </div>
+
+                <!-- Pseudocode -->
+                <div class="p-6 border-t border-zinc-800 bg-zinc-900">
+                    <div class="text-xs uppercase tracking-widest text-zinc-500 mb-4">Morris Algorithm (core idea)</div>
+                    <pre
+                        class="text-[13px] font-mono text-emerald-300 bg-black/50 p-4 rounded-2xl overflow-x-auto leading-tight"><code>current = root
+while current:
+    if not current.left:
+        visit(current)
+        current = current.right
+    else:
+        pred = current.left
+        while pred.right and pred.right != current:
+            pred = pred.right
+        if not pred.right:
+            pred.right = current   # create thread
+            current = current.left
+        else:
+            pred.right = null      # remove thread
+            visit(current)
+            current = current.right</code></pre>
+                </div>
+
+                <!-- Footer info -->
+                <div class="p-6 text-[10px] text-zinc-500 border-t border-zinc-800">
+                    Standalone HTML • Zero dependencies •
+                    <span class="text-emerald-400 cursor-pointer"
+                        onclick="alert('Copy the entire file and share!')">Share this simulator</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tailwind script run
+        function initTailwind() {
+            document.documentElement.style.setProperty('--tw-ring-color', 'rgb(16 185 129)');
+        }
+
+        // Tree layout - fixed positions for this beautiful example tree
+        const nodePositions = {
+            1: { x: 450, y: 85 },
+            2: { x: 250, y: 185 },
+            3: { x: 650, y: 185 },
+            4: { x: 140, y: 285 },
+            5: { x: 360, y: 285 }
+        };
+
+        const realConnections = [
+            { from: 1, to: 2 },
+            { from: 1, to: 3 },
+            { from: 2, to: 4 },
+            { from: 2, to: 5 }
+        ];
+
+        // All simulation steps - carefully crafted to teach threading
+        let steps = [
+            {
+                num: 0,
+                current: null,
+                pred: null,
+                threads: [],
+                visited: [],
+                desc: "Start here. <span class='text-emerald-400 font-medium'>current = root (1)</span>. No threads. Inorder list empty."
+            },
+            {
+                num: 1,
+                current: 1,
+                pred: null,
+                threads: [],
+                visited: [],
+                desc: "Node 1 has a left child. We must find its <span class='text-amber-400'>inorder predecessor</span> (rightmost node in left subtree)."
+            },
+            {
+                num: 2,
+                current: 1,
+                pred: 5,
+                threads: [],
+                visited: [],
+                desc: "Predecessor is node <span class='text-amber-400'>5</span>. Create temporary thread: <span class='text-red-400'>5 → 1</span>. Now go left to node 2."
+            },
+            {
+                num: 3,
+                current: 2,
+                pred: null,
+                threads: [{ from: 5, to: 1 }],
+                visited: [],
+                desc: "At node 2 (has left child). Find predecessor again."
+            },
+            {
+                num: 4,
+                current: 2,
+                pred: 4,
+                threads: [{ from: 5, to: 1 }],
+                visited: [],
+                desc: "Predecessor found at <span class='text-amber-400'>4</span>. Create thread: <span class='text-red-400'>4 → 2</span>. Go left to 4."
+            },
+            {
+                num: 5,
+                current: 4,
+                pred: null,
+                threads: [{ from: 5, to: 1 }, { from: 4, to: 2 }],
+                visited: [],
+                desc: "Node 4 has <span class='text-emerald-400'>no left child</span>. <span class='font-medium'>Visit 4</span> and follow its right (the new thread)."
+            },
+            {
+                num: 6,
+                current: 2,
+                pred: 4,
+                threads: [{ from: 5, to: 1 }, { from: 4, to: 2 }],
+                visited: [4],
+                desc: "Back at 2 via thread. Predecessor’s right points to us → <span class='text-red-400'>remove thread 4→2</span>. Visit 2. Go to original right (5)."
+            },
+            {
+                num: 7,
+                current: 5,
+                pred: null,
+                threads: [{ from: 5, to: 1 }],
+                visited: [4, 2],
+                desc: "Node 5 has no left. <span class='font-medium'>Visit 5</span>. Follow thread to 1."
+            },
+            {
+                num: 8,
+                current: 1,
+                pred: 5,
+                threads: [{ from: 5, to: 1 }],
+                visited: [4, 2, 5],
+                desc: "Back at 1. Remove thread <span class='text-red-400'>5→1</span>. Visit 1. Move to right child (3)."
+            },
+            {
+                num: 9,
+                current: 3,
+                pred: null,
+                threads: [],
+                visited: [4, 2, 5, 1],
+                desc: "Node 3 has no left. <span class='font-medium'>Visit 3</span>. Right is null → done!"
+            },
+            {
+                num: 10,
+                current: null,
+                pred: null,
+                threads: [],
+                visited: [4, 2, 5, 1, 3],
+                desc: "✅ <span class='text-emerald-400 font-semibold'>Traversal complete!</span><br>Inorder: 4 2 5 1 3<br><span class='text-xs text-zinc-500'>No recursion. No stack. Only O(1) extra space.</span>"
+            }
+        ];
+
+        let currentStepIndex = 0;
+        let autoInterval = null;
+        let isPlaying = false;
+
+        const svg = document.getElementById('tree-svg');
+
+        function createLine(x1, y1, x2, y2, color, dash = false, strokeWidth = 3) {
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", x1);
+            line.setAttribute("y1", y1);
+            line.setAttribute("x2", x2);
+            line.setAttribute("y2", y2);
+            line.setAttribute("stroke", color);
+            line.setAttribute("stroke-width", strokeWidth);
+            if (dash) {
+                line.setAttribute("stroke-dasharray", "8 5");
+                line.classList.add("thread-line");
+            }
+            return line;
+        }
+
+        function createCircle(x, y, r, fill, strokeColor, strokeWidth) {
+            const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            circle.setAttribute("cx", x);
+            circle.setAttribute("cy", y);
+            circle.setAttribute("r", r);
+            circle.setAttribute("fill", fill);
+            circle.setAttribute("stroke", strokeColor);
+            circle.setAttribute("stroke-width", strokeWidth);
+            circle.classList.add("node-circle");
+            return circle;
+        }
+
+        function createText(x, y, text) {
+            const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            t.setAttribute("x", x);
+            t.setAttribute("y", y);
+            t.setAttribute("text-anchor", "middle");
+            t.setAttribute("dominant-baseline", "middle");
+            t.setAttribute("fill", "#fff");
+            t.setAttribute("font-size", "19");
+            t.textContent = text;
+            return t;
+        }
+
+        function drawTree(state) {
+            svg.innerHTML = '';
+
+            // 1. Real edges (always visible)
+            realConnections.forEach(conn => {
+                const p1 = nodePositions[conn.from];
+                const p2 = nodePositions[conn.to];
+                const line = createLine(p1.x, p1.y + 8, p2.x, p2.y - 8, "#64748b", false, 4);
+                svg.appendChild(line);
+            });
+
+            // 2. Temporary threads (red dashed)
+            state.threads.forEach(t => {
+                const p1 = nodePositions[t.from];
+                const p2 = nodePositions[t.to];
+                const line = createLine(p1.x, p1.y + 8, p2.x, p2.y - 8, "#f43f5e", true, 5);
+                svg.appendChild(line);
+            });
+
+            // 3. Nodes
+            Object.keys(nodePositions).forEach(val => {
+                const pos = nodePositions[val];
+                const valNum = parseInt(val);
+
+                let fill = "#1e2937";
+                let stroke = "#64748b";
+                let strokeW = 4;
+
+                if (state.visited.includes(valNum)) {
+                    fill = "#10b981";
+                }
+                if (state.current === valNum) {
+                    stroke = "#eab308";
+                    strokeW = 7;
+                }
+                if (state.pred === valNum) {
+                    stroke = "#f59e0b";
+                    strokeW = 6;
+                }
+
+                const circle = createCircle(pos.x, pos.y, 32, fill, stroke, strokeW);
+                svg.appendChild(circle);
+
+                const text = createText(pos.x, pos.y, val);
+                svg.appendChild(text);
+            });
+        }
+
+        function updateUI(state) {
+            // Step number
+            document.getElementById('step-num').textContent = state.num;
+
+            // Description
+            document.getElementById('description').innerHTML = state.desc;
+
+            // Inorder pills
+            const inorderDiv = document.getElementById('inorder-list');
+            inorderDiv.innerHTML = '';
+            state.visited.forEach(v => {
+                const pill = document.createElement('div');
+                pill.className = 'bg-emerald-900 text-emerald-100 px-5 py-2 rounded-2xl text-lg font-semibold shadow-inner';
+                pill.textContent = v;
+                inorderDiv.appendChild(pill);
+            });
+
+            // Status bar
+            const statusHTML = `
+                <div class="flex items-center gap-8 text-sm">
+                    <div>
+                        <span class="text-zinc-500">Current</span>
+                        <span class="ml-2 font-mono text-2xl font-semibold ${state.current ? 'text-yellow-300' : 'text-zinc-500'}">
+                            ${state.current || '—'}
+                        </span>
+                    </div>
+                    <div>
+                        <span class="text-zinc-500">Pred</span>
+                        <span class="ml-2 font-mono text-2xl font-semibold ${state.pred ? 'text-amber-300' : 'text-zinc-500'}">
+                            ${state.pred || '—'}
+                        </span>
+                    </div>
+                    <div class="h-9 w-px bg-zinc-700"></div>
+                    <div class="text-xs leading-tight">
+                        Threads active: <span class="font-mono text-red-400">${state.threads.length}</span>
+                    </div>
+                </div>
+            `;
+            document.getElementById('status').innerHTML = statusHTML;
+        }
+
+        function renderCurrentStep() {
+            const state = steps[currentStepIndex];
+            drawTree(state);
+            updateUI(state);
+        }
+
+        function nextStep() {
+            if (currentStepIndex < steps.length - 1) {
+                currentStepIndex++;
+                renderCurrentStep();
+            } else if (isPlaying) {
+                stopAutoPlay();
+            }
+        }
+
+        function prevStep() {
+            if (currentStepIndex > 0) {
+                currentStepIndex--;
+                renderCurrentStep();
+            }
+        }
+
+        function resetSimulation() {
+            stopAutoPlay();
+            currentStepIndex = 0;
+            renderCurrentStep();
+        }
+
+        function toggleAutoPlay() {
+            if (isPlaying) {
+                stopAutoPlay();
+            } else {
+                startAutoPlay();
+            }
+        }
+
+        function startAutoPlay() {
+            isPlaying = true;
+            document.getElementById('play-text').innerHTML = '❚❚ Pause';
+            autoInterval = setInterval(() => {
+                if (currentStepIndex < steps.length - 1) {
+                    nextStep();
+                } else {
+                    stopAutoPlay();
+                }
+            }, 1200);
+        }
+
+        function stopAutoPlay() {
+            isPlaying = false;
+            if (autoInterval) clearInterval(autoInterval);
+            document.getElementById('play-text').innerHTML = '▶ Auto Play';
+        }
+
+        // Keyboard support (modern touch)
+        document.addEventListener('keydown', e => {
+            if (e.key === "ArrowRight") nextStep();
+            if (e.key === "ArrowLeft") prevStep();
+            if (e.key === " ") {
+                e.preventDefault();
+                toggleAutoPlay();
+            }
+            if (e.key === "r" || e.key === "R") resetSimulation();
+        });
+
+        // Initialize everything
+        function initializeSimulator() {
+            initTailwind();
+            renderCurrentStep();
+
+            // Make SVG responsive on window resize (nice modern touch)
+            window.addEventListener('resize', () => {
+                // SVG is fixed size but centered - no action needed but kept for future
+            });
+
+            // Welcome message
+            console.log('%cMorris Traversal Simulator ready! 🎉\nCopy this file and customize the steps for your own trees.', 'color:#10b981; font-family:monospace');
+        }
+
+        // Boot the project
+        window.onload = initializeSimulator;
+    </script>
+</body>
+
+</html>
